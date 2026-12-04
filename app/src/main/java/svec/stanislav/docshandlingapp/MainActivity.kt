@@ -1,10 +1,14 @@
 package svec.stanislav.docshandlingapp
 
+import android.content.Context
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -33,16 +37,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
@@ -62,7 +62,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import svec.stanislav.docshandlingapp.ui.theme.DocsHandlingAppTheme
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,6 +86,15 @@ class MainActivity : ComponentActivity() {
 fun MainScreen() {
     val context = LocalContext.current
     var isFabExpanded by remember { mutableStateOf(false) }
+    var tempPhotoUri by remember { mutableStateOf<Uri?>(null) }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success && tempPhotoUri != null) {
+            Toast.makeText(context, "Photo captured successfully!", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -96,20 +110,6 @@ fun MainScreen() {
                     colors = TopAppBarDefaults.mediumTopAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
-                )
-            },
-            floatingActionButton = {
-                ExpandableFabMenu(
-                    expanded = isFabExpanded,
-                    onExpandToggle = { isFabExpanded = !isFabExpanded },
-                    onOpenRegularCamera = {
-                        isFabExpanded = false
-                        Toast.makeText(context, "Opening regular camera...", Toast.LENGTH_SHORT).show()
-                    },
-                    onOpenAutoCropCamera = {
-                        isFabExpanded = false
-                        Toast.makeText(context, "Opening camera with autocrop...", Toast.LENGTH_SHORT).show()
-                    }
                 )
             }
         ) { innerPadding ->
@@ -146,7 +146,7 @@ fun MainScreen() {
             }
         }
 
-        // Overlay scrim to dismiss menu when tapping outside
+        // Overlay scrim to dismiss menu when tapping outside (placed BELOW the FAB menu in z-order)
         if (isFabExpanded) {
             Box(
                 modifier = Modifier
@@ -158,7 +158,40 @@ fun MainScreen() {
                     ) { isFabExpanded = false }
             )
         }
+
+        // Expandable FAB placed ABOVE the scrim so its buttons receive click events
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 24.dp, end = 24.dp),
+            contentAlignment = Alignment.BottomEnd
+        ) {
+            ExpandableFabMenu(
+                expanded = isFabExpanded,
+                onExpandToggle = { isFabExpanded = !isFabExpanded },
+                onOpenRegularCamera = {
+                    isFabExpanded = false
+                    val uri = createImageUri(context)
+                    tempPhotoUri = uri
+                    cameraLauncher.launch(uri)
+                },
+                onOpenAutoCropCamera = {
+                    isFabExpanded = false
+                    Toast.makeText(context, "Opening camera with autocrop...", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
     }
+}
+
+private fun createImageUri(context: Context): Uri {
+    val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+    val imageFile = File(context.cacheDir, "JPEG_${timeStamp}.jpg")
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        imageFile
+    )
 }
 
 @Composable
@@ -239,7 +272,8 @@ fun FabMenuItem(
             shape = RoundedCornerShape(8.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            shadowElevation = 4.dp
+            shadowElevation = 4.dp,
+            onClick = onClick
         ) {
             Text(
                 text = label,
