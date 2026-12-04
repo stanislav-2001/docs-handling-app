@@ -4,10 +4,10 @@ name: Android CI
 on:
   push:
     branches:
-      - "docs-handling-app"
+      - main
   pull_request:
     branches:
-      - "main"
+      - main
   workflow_dispatch:
 
 permissions:
@@ -44,5 +44,3 @@ jobs:
 
       - name: Build debug APK
         run: ./gradlew assembleDebug
-
-          echo test, and deploy your project.
