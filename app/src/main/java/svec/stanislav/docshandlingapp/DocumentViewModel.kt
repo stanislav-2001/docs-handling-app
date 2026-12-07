@@ -16,10 +16,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+sealed interface DocumentUiState {
+    object Initial : DocumentUiState
+    data class Success(val file: File) : DocumentUiState
+}
+
 class DocumentViewModel : ViewModel() {
 
-    private val _capturedFile = MutableStateFlow<File?>(null)
-    val capturedFile: StateFlow<File?> = _capturedFile.asStateFlow()
+    private val _uiState = MutableStateFlow<DocumentUiState>(DocumentUiState.Initial)
+    val uiState: StateFlow<DocumentUiState> = _uiState.asStateFlow()
 
     private var pendingPhotoUri: Uri? = null
 
@@ -36,11 +41,18 @@ class DocumentViewModel : ViewModel() {
     }
 
     fun onPhotoCaptured(context: Context, success: Boolean) {
-        if (!success) return
+        if (!success) {
+            _uiState.value = DocumentUiState.Initial
+            return
+        }
         val uri = pendingPhotoUri ?: return
         viewModelScope.launch(Dispatchers.IO) {
             val file = getFileFromUri(context, uri)
-            _capturedFile.value = file
+            if (file != null && file.exists()) {
+                _uiState.value = DocumentUiState.Success(file)
+            } else {
+                _uiState.value = DocumentUiState.Initial
+            }
         }
     }
 
