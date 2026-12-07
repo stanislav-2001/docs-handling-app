@@ -1,7 +1,5 @@
 package svec.stanislav.docshandlingapp
 
-import android.content.Context
-import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -26,7 +24,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,7 +35,6 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,12 +58,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import svec.stanislav.docshandlingapp.ui.theme.DocsHandlingAppTheme
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,19 +73,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen() {
+fun MainScreen(viewModel: DocumentViewModel = viewModel()) {
     val context = LocalContext.current
     var isFabExpanded by remember { mutableStateOf(false) }
-    var tempPhotoUri by remember { mutableStateOf<Uri?>(null) }
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        if (success && tempPhotoUri != null) {
-            Toast.makeText(context, "Photo captured successfully!", Toast.LENGTH_SHORT).show()
-        }
+        viewModel.onPhotoCaptured(context, success)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -107,7 +96,7 @@ fun MainScreen() {
                             fontWeight = FontWeight.Bold
                         )
                     },
-                    colors = TopAppBarDefaults.mediumTopAppBarColors(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
@@ -146,7 +135,7 @@ fun MainScreen() {
             }
         }
 
-        // Overlay scrim to dismiss menu when tapping outside (placed BELOW the FAB menu in z-order)
+        // Overlay scrim to dismiss menu when tapping outside
         if (isFabExpanded) {
             Box(
                 modifier = Modifier
@@ -159,7 +148,7 @@ fun MainScreen() {
             )
         }
 
-        // Expandable FAB placed ABOVE the scrim so its buttons receive click events
+        // Expandable FAB
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -171,8 +160,7 @@ fun MainScreen() {
                 onExpandToggle = { isFabExpanded = !isFabExpanded },
                 onOpenRegularCamera = {
                     isFabExpanded = false
-                    val uri = createImageUri(context)
-                    tempPhotoUri = uri
+                    val uri = viewModel.createPhotoUri(context)
                     cameraLauncher.launch(uri)
                 },
                 onOpenAutoCropCamera = {
@@ -182,16 +170,6 @@ fun MainScreen() {
             )
         }
     }
-}
-
-private fun createImageUri(context: Context): Uri {
-    val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-    val imageFile = File(context.cacheDir, "JPEG_${timeStamp}.jpg")
-    return FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.fileprovider",
-        imageFile
-    )
 }
 
 @Composable
